@@ -4,7 +4,7 @@
  *
  * Every language in this table is directly supported by the free Google Translate API
  * and pivots through Thai (`source -> th -> target`) before being universalised
- * via africa-g2p and spoken by Gemini Live.
+ * via africa-g2p and spoken by Africa TTS on audio.cpp.
  *
  * Usage:
  *   node scripts/build-languages.mjs
@@ -160,7 +160,7 @@ const output = `/**
  * in Google Translate, with country coverage and names from afriso (https://github.com/AfriSpeech/afriso).
  *
  * Translation pivots through Thai (\`source -> th -> target\`) before being universalised
- * via africa-g2p (https://github.com/AfriSpeech/africa-g2p) and spoken by Gemini Live.
+ * via africa-g2p (https://github.com/AfriSpeech/africa-g2p) and spoken by Africa TTS on audio.cpp.
  * Regenerate with \`npm run build:speech-data\`.
  */
 export const LANGUAGE_DATA = {

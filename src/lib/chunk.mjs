@@ -2,7 +2,7 @@
  * Sentence-aware chunking for text-to-speech synthesis.
  *
  * Chunks text strictly along sentence boundaries (. ! ? … ። \n), packing
- * complete sentences together up to `maxChars` per chunk so Gemini Live turns
+ * complete sentences together up to `maxChars` per chunk so Africa TTS requests
  * never cut off mid-sentence or mid-thought.
  */
 

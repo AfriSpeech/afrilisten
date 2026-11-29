@@ -1,26 +1,11 @@
-/**
- * The whole path, against the real Gemini API.
- *
- * This mints a token with the real key, then uses ONLY the token -- never the
- * key itself -- to open a Live session and speak a piece, exactly the way the
- * browser will. That is the one thing worth proving for real: everything else
- * a browser does (chunking the page, opening the session, decoding the audio)
- * is plain JavaScript with nothing to fake, but whether Gemini actually honours
- * a token minted this way, for a session opened from outside this process,
- * can only be answered by doing it.
- *
- * Needs GEMINI_API_KEY; spends metered quota, so it is not part of `npm test`.
- * Run with: npm run test:e2e
- */
 import assert from 'node:assert/strict';
-import { GoogleGenAI, Modality } from '@google/genai';
-import { mintToken } from '../src/lib/tokens.mjs';
+import { synthesizeSpeech } from '../src/lib/tts.mjs';
 import { translateViaThai } from '../src/lib/translate.mjs';
 import { toIpa } from '../src/lib/ipa.mjs';
 import { config } from '../src/lib/config.mjs';
 
-if (!process.env.GEMINI_API_KEY) {
-  console.log('  skipped: GEMINI_API_KEY is not set');
+if (!process.env.AFRICA_TTS_BASE_URL || process.env.AFRICA_TTS_E2E !== '1') {
+  console.log('  skipped: set AFRICA_TTS_BASE_URL and AFRICA_TTS_E2E=1 to run the live speech check');
   process.exit(0);
 }
 
@@ -30,95 +15,29 @@ const t = async (name, fn) => {
   catch (error) { console.log(`  FAIL ${name}\n       ${error.message}`); process.exitCode = 1; }
 };
 
-console.log(`  model ${config.liveModel}, voice ${config.ttsVoice}\n`);
+console.log(`  model ${config.ttsModel}, endpoint ${config.ttsBaseUrl}\n`);
 
-const minted = await mintToken({
-  model: config.liveModel,
-  voice: config.ttsVoice,
-  uses: 2,
-  expireMinutes: config.tokenExpireMinutes,
-  newSessionMinutes: config.tokenNewSessionMinutes,
-});
-
-await t('a token comes back with a name and an expiry', () => {
-  assert.ok(minted.token && minted.token.startsWith('auth_tokens/'), `got: ${minted.token}`);
-  assert.ok(minted.expireTime, 'no expiry on the token');
-});
-
-/**
- * Speak one piece using ONLY the token, exactly as the browser will.
- *
- * `onopen` can fire before `connect()` has resolved, so the session object is
- * not always assigned yet when it does. The text waits until both the socket
- * is open and the session exists, rather than guessing with a timeout.
- */
-function speakWithToken(token, text, instruction) {
-  return new Promise((resolve, reject) => {
-    const chunks = [];
-    let settled = false;
-    let session = null;
-    let socketOpen = false;
-    const timer = setTimeout(() => settle(new Error('timed out waiting for the session')), 30_000);
-    const settle = (error, value) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      try { session?.close(); } catch { /* already gone */ }
-      if (error) reject(error); else resolve(value);
-    };
-    const flush = () => {
-      if (!socketOpen || !session) return;
-      session.sendRealtimeInput({ text: instruction ? `${instruction}\n\n${text}` : text });
-    };
-
-    const ai = new GoogleGenAI({ apiKey: token, httpOptions: { apiVersion: 'v1alpha' } });
-    ai.live
-      .connect({
-        model: config.liveModel,
-        config: { responseModalities: [Modality.AUDIO] },
-        callbacks: {
-          onopen: () => { socketOpen = true; flush(); },
-          onmessage: (message) => {
-            const content = message?.serverContent;
-            if (!content) return;
-            for (const part of content.modelTurn?.parts ?? []) {
-              const data = part?.inlineData?.data;
-              if (data) chunks.push(Buffer.from(data, 'base64'));
-            }
-            if (content.turnComplete) settle(null, Buffer.concat(chunks));
-          },
-          onerror: (event) => settle(new Error(event?.message ?? 'socket error')),
-          onclose: (event) => {
-            if (!settled) settle(new Error(`closed before the turn completed (code ${event?.code ?? 'none'})`));
-          },
-        },
-      })
-      .then((opened) => { session = opened; flush(); })
-      .catch((error) => settle(new Error(`connect failed: ${error.message}`)));
-  });
-}
-
-const trans = await translateViaThai('The weather today is sunny and warm.', 'sw', 'en');
-const ipa = await toIpa(trans.text, 'swh');
+const trans = await translateViaThai('The weather today is sunny and warm.', 'yo', 'en');
+const ipa = await toIpa(trans.text, 'yor');
 console.log(`  translation: "${trans.text}" -> IPA: "${ipa}"\n`);
 
-const pcm = await speakWithToken(
-  minted.token,
-  ipa,
-  'Pronounce the following IPA in Swahili:',
-);
+const result = await synthesizeSpeech(ipa, { code: 'yor', google: 'yo' });
 
-await t('the token alone, with no API key in sight, produced real audio', () => {
-  assert.ok(pcm.length > 1000, `only ${pcm.length} bytes came back`);
+await t('Africa TTS produced a real WAV', () => {
+  assert.ok(result.audio.length > 44, `only ${result.audio.length} bytes came back`);
+  assert.equal(result.audio.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(result.audio.toString('ascii', 8, 12), 'WAVE');
+  assert.equal(result.voice, 'yor');
 });
 
-await t('the audio is 16-bit PCM, not silence', () => {
+await t('the WAV is not silent', () => {
+  const dataSize = result.audio.readUInt32LE(40);
   let peak = 0;
-  for (let i = 0; i < pcm.length - 1; i += 2) {
-    const sample = Math.abs(pcm.readInt16LE(i));
+  for (let i = 44; i < 44 + dataSize - 1; i += 2) {
+    const sample = Math.abs(result.audio.readInt16LE(i));
     if (sample > peak) peak = sample;
   }
-  assert.ok(peak > 1000, `peak sample ${peak}: this looks like silence`);
+  assert.ok(peak > 100, `peak sample ${peak}: this looks like silence`);
 });
 
 console.log(`\n  ${passed} end-to-end checks passed`);

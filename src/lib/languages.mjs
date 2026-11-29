@@ -13,6 +13,7 @@
  */
 
 import { LANGUAGE_DATA } from './speech-data.mjs';
+import { isAfricaTtsLanguage, ttsVoiceForLanguage } from './tts.mjs';
 
 
 /**
@@ -41,7 +42,9 @@ export const SPEECH_LANGUAGES = Object.entries(LANGUAGE_DATA)
     name: entry.name,
     countries: entry.countries,
     google: entry.google,
-    tts: Boolean(entry.google) && !HELD_BACK.has(entry.google.toLowerCase()),
+    tts: Boolean(entry.google)
+      && !HELD_BACK.has(entry.google.toLowerCase())
+      && isAfricaTtsLanguage({ code, google: entry.google }),
   }))
   .sort((a, b) => a.name.localeCompare(b.name, 'en'))
   // `aka` and `twi` are the same continuum under two names; offer it once.
@@ -134,7 +137,11 @@ export function scopedLanguages(codes = [], countries = []) {
 
 /** Compact payload for the widget's dropdown. */
 export function languageCatalogue(list = OFFERED_LANGUAGES) {
-  return list.map(({ code, name, google, countries }) => ({
-    code, name, google, countries,
+  return list.map((lang) => ({
+    code: lang.code,
+    name: lang.name,
+    google: lang.google,
+    countries: lang.countries,
+    voice: ttsVoiceForLanguage(lang),
   }));
 }

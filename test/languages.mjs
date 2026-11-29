@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { SPEECH_LANGUAGES, OFFERED_LANGUAGES, findSpeechLanguage, defaultForLocale, languageCatalogue, scopedLanguages } from '../src/lib/languages.mjs';
+import { ttsVoiceForLanguage } from '../src/lib/tts.mjs';
 
 let passed = 0;
 const t = (name, fn) => {
@@ -78,14 +79,11 @@ t('a locale is read as the country it names', () => {
   assert.equal(defaultForLocale(undefined), 'en');
 });
 
-t('every language in the table is offered', () => {
-  // There is no per-language voice to confirm, so this asserts the table is
-  // consistent with itself rather than that any language has been heard
-  // pronounced well. The honest check for that is listening to one.
+t('languages without an Africa TTS voice are held back', () => {
   const notOffered = SPEECH_LANGUAGES.filter((l) => !l.tts);
-  assert.deepEqual(notOffered.map((l) => l.name), [],
-    `held back: ${notOffered.map((l) => l.name).join(', ')}`);
-  assert.ok(OFFERED_LANGUAGES.length >= 35, `only ${OFFERED_LANGUAGES.length} offered`);
+  assert.ok(notOffered.every((l) => !ttsVoiceForLanguage(l)),
+    `offered without a voice: ${notOffered.filter((l) => ttsVoiceForLanguage(l)).map((l) => l.name).join(', ')}`);
+  assert.ok(OFFERED_LANGUAGES.length >= 25, `only ${OFFERED_LANGUAGES.length} offered`);
 });
 
 t('a language can be pulled out without touching the code', () => {
@@ -99,7 +97,7 @@ t('the catalogue payload carries only what the dropdown needs', () => {
   const list = languageCatalogue();
   assert.ok(Array.isArray(list));
   for (const entry of list) {
-    assert.deepEqual(Object.keys(entry).sort(), ['code', 'countries', 'google', 'name']);
+    assert.deepEqual(Object.keys(entry).sort(), ['code', 'countries', 'google', 'name', 'voice']);
   }
 });
 

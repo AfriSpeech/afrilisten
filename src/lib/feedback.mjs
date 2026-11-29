@@ -410,7 +410,7 @@ export function renderFeedbackPage(report = {}, languages = []) {
       <h1>Language Evaluation Benchmark</h1>
       <p class="desc">
         Live community evaluation metrics for speech translation across African languages.
-        Text is translated via Google Translate (Thai pivot) and narrated through Gemini Live.
+        Text is translated via Google Translate (Thai pivot) and narrated through Africa TTS on audio.cpp.
       </p>
       <div class="links">
         <a href="/feedback/report?format=json" target="_blank" rel="noopener">Raw JSON API</a>

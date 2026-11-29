@@ -16,9 +16,8 @@ process.env.LISTEN_API_KEY ||= 'test-key-for-routes';
 process.env.LISTEN_RATE_ENABLED = '0';
 // Isolated from any real feedback data and from other test runs.
 process.env.LISTEN_FEEDBACK_DIR = mkdtempSync(path.join(os.tmpdir(), 'afrispeech-feedback-routes-test-'));
-// Deterministic regardless of what the ambient shell happens to export: the
-// point of the checks below is what happens when this is unset.
-delete process.env.GEMINI_API_KEY;
+// Keep the route checks offline: no request here should reach a real TTS box.
+process.env.AFRICA_TTS_BASE_URL = 'http://127.0.0.1:1';
 
 let passed = 0;
 const check = async (name, fn) => {
@@ -51,7 +50,7 @@ await check('the language list is offered, so no client has to guess a code', as
   const open = await worker.fetch(new Request('https://example.test/languages'));
   assert.equal(open.status, 200);
   const { languages } = await r.json();
-  assert.ok(languages.length >= 35, 'every language is offered');
+  assert.ok(languages.length >= 25, 'the Africa TTS languages are offered');
   const swahili = languages.find((l) => l.code === 'swh');
   assert.ok(swahili, 'Swahili is reachable by a code that exists');
   assert.equal(swahili.google, 'sw');
@@ -74,29 +73,37 @@ await check('the language list also carries what the widget needs to chunk a pag
   assert.ok(Number.isFinite(speech.chunkChars) && speech.chunkChars > 0);
 });
 
-await check('a bad token request fails as a busy service, not a crash', async () => {
-  // No GEMINI_API_KEY is set, so minting itself fails; what matters is that it
-  // fails as a clean 503 with a message a reader can read, not an exception.
-  const response = await call('/token', {
+await check('a speech request with no text is refused clearly', async () => {
+  const response = await call('/speak', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ pieces: 3 }),
+    body: JSON.stringify({ lang: 'yor' }),
   });
-  assert.equal(response.status, 503);
+  assert.equal(response.status, 400);
   const body = await response.json();
-  assert.ok(body.error, 'no error message returned');
+  assert.match(body.error, /text is required/);
 });
 
-await check('a malformed body is tolerated: there is no page text left to validate', async () => {
-  // /token takes nothing from the caller but an optional piece-count hint, so
-  // a body that fails to parse is treated as no hint rather than refused.
+await check('a language without an Africa TTS voice is refused', async () => {
+  const response = await call('/speak', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ text: 'Hello there.', lang: 'som' }),
+  });
+  assert.equal(response.status, 400);
+  const body = await response.json();
+  assert.match(body.error, /unsupported language/);
+});
+
+await check('the retired token route says what to use instead', async () => {
   const response = await call('/token', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: '{not json',
+    body: JSON.stringify({ text: 'Hello there.', lang: 'yor' }),
   });
-  // Still fails, but for the same reason as above (no key), not the body.
-  assert.equal(response.status, 503);
+  assert.equal(response.status, 410);
+  const body = await response.json();
+  assert.match(body.error, /POST \/speak/);
 });
 
 // Feedback is pooled across every deployment on purpose (see src/index.mjs),

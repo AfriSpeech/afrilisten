@@ -1,10 +1,10 @@
 /**
- * The limits on minting a token.
+ * The limits on speech synthesis.
  *
- * These are the only thing standing between a public endpoint and the Gemini
- * quota, so the checks are about what happens at the edges: the request that is
- * allowed, the one after it that is not, and the shared ceiling that per
- * address limits cannot help with.
+ * These are the only thing standing between a public endpoint and the Africa
+ * TTS server, so the checks are about what happens at the edges: the request
+ * that is allowed, the one after it that is not, and the shared ceiling that
+ * per-address limits cannot help with.
  *
  * The counter is stubbed rather than reached, so the windows can be inspected
  * directly and the day-long limits can be tested without waiting a day.
@@ -173,21 +173,32 @@ await t('the budget is shared, so changing address does not escape it', async ()
 
 
 /* --- the ordering, checked against the real route ------------------------- */
-/* /token takes no page text, so there is no malformed-body case to refuse for
-   free the way an earlier version of this file checked for /speak. What is
-   still worth proving against the real route rather than the limiter on its
-   own is that a mint attempt is charged once, and that the flood guard runs
+/* What is worth proving against the real route rather than the limiter on its
+   own is that a speech attempt is charged once, and that the flood guard runs
    ahead of it regardless. */
 
 process.env.LISTEN_API_KEY = 'test-key-for-ratelimit';
-process.env.LISTEN_BUDGET_PER_DAY = '1';
-delete process.env.GEMINI_API_KEY;
 const { config } = await import('../src/lib/config.mjs');
+const originalConfig = {
+  apiKey: config.apiKey,
+  budgetPerDay: config.budgetPerDay,
+  ratePerMinute: config.ratePerMinute,
+  ratePerDay: config.ratePerDay,
+  chunkChars: config.chunkChars,
+  ttsBaseUrl: config.ttsBaseUrl,
+};
+config.apiKey = 'test-key-for-ratelimit';
 config.budgetPerDay = 1;
 config.ratePerMinute = 0;
+config.ratePerDay = 0;
+config.chunkChars = 500;
+config.ttsBaseUrl = 'http://127.0.0.1:1';
+
+const realFetch = globalThis.fetch;
+globalThis.fetch = async () => { throw new Error('offline'); };
 
 const { default: worker } = await import('../src/index.mjs');
-const post = (body, ip) => worker.fetch(new Request('https://example.test/token', {
+const post = (body, ip) => worker.fetch(new Request('https://example.test/speak', {
   method: 'POST',
   headers: {
     'content-type': 'application/json',
@@ -196,34 +207,35 @@ const post = (body, ip) => worker.fetch(new Request('https://example.test/token'
   },
   body: JSON.stringify(body),
 }));
+const speech = { text: 'Akwaaba', lang: 'aka', source: 'en' };
 
-await t('a mint attempt is charged once', async () => {
+await t('a speech attempt is charged once', async () => {
   counters.clear();
-  // The budget here is 1, and this is the request charged for it. There is no
-  // GEMINI_API_KEY in this test, so the mint itself fails -- what matters is
-  // that the request got past the gates and was charged before that happened.
-  const response = await post({ pieces: 2 }, '203.0.113.24');
+  const response = await post(speech, '203.0.113.24');
   assert.notEqual(response.status, 401, 'refused as unauthenticated, which is not what this checks');
   assert.equal(counters.get('listen:rl:budget:day'), 1, 'and it spent the budget');
 });
 
 await t('so the next request is turned away by the spent budget', async () => {
-  const refused = await post({ pieces: 2 }, '203.0.113.25');
+  const refused = await post(speech, '203.0.113.25');
   assert.equal(refused.status, 503, 'the budget is spent');
   assert.equal(refused.headers.get('x-listen-limit'), 'budget');
 });
 
-await t('the flood guard runs before any mint is attempted', async () => {
+await t('the flood guard runs before any speech is attempted', async () => {
   counters.clear();
   config.budgetPerDay = 0;
   config.ratePerMinute = 2;
-  const first = await post({}, '203.0.113.26');
-  const second = await post({}, '203.0.113.26');
-  const third = await post({}, '203.0.113.26');
+  const first = await post(speech, '203.0.113.26');
+  const second = await post(speech, '203.0.113.26');
+  const third = await post(speech, '203.0.113.26');
   assert.notEqual(first.status, 429);
   assert.notEqual(second.status, 429);
   assert.equal(third.status, 429, 'the third request in a minute is a flood');
   config.ratePerMinute = 0;
 });
+
+globalThis.fetch = realFetch;
+Object.assign(config, originalConfig);
 
 console.log(`\n  ${passed} rate limit checks passed`);

@@ -1,8 +1,8 @@
 # AfriListen
 
-A lightweight, drop-in web widget that allows readers to listen to any web page spoken aloud in **51 African languages**.
+A lightweight, drop-in web widget that allows readers to listen to any web page spoken aloud in African languages.
 
-**Built primarily for websites in high-resource languages (e.g. English, French, Arabic, Portuguese, etc.):** your site does not need to be in an African language. AfriListen translates the text via Google Translate (using a semantic Thai pivot), converts it to IPA phonetics via [africa-g2p](https://github.com/AfriSpeech/africa-g2p), and streams native-sounding speech in real time via Gemini Live (**no Gemini API key required** for basic integration). It works just as seamlessly on sites already written in an African language.
+**Built primarily for websites in high-resource languages (e.g. English, French, Arabic, Portuguese, etc.):** your site does not need to be in an African language. AfriListen translates the text via Google Translate (using a semantic Thai pivot), converts it to IPA phonetics via [africa-g2p](https://github.com/AfriSpeech/africa-g2p), and synthesizes speech with Africa TTS on an audio.cpp server running GGUF models (**no Gemini API key required**). It works just as seamlessly on sites already written in an African language.
 
 Zero setup. No framework required. No build step. No API key needed. Works out of the box on any website with a single `<script>` tag.
 
@@ -28,7 +28,7 @@ Paste this into the `<head>` or before the closing `</body>` tag of any web page
 
 ## Supported Languages
 
-AfriListen supports **51 African languages** powered by Google Translate and phoneticised via [africa-g2p](https://github.com/AfriSpeech/africa-g2p) with real-time audio streamed through Gemini Live. Live community quality scores are available on the [Language Performance Dashboard](https://listen.afrispeech.org/feedback).
+AfriListen supports the languages with an Africa TTS voice preset, powered by Google Translate and phoneticised via [africa-g2p](https://github.com/AfriSpeech/africa-g2p). Live community quality scores are available on the [Language Performance Dashboard](https://listen.afrispeech.org/feedback).
 
 <details>
 <summary><strong>Click to view all 51 supported languages</strong></summary>
@@ -45,16 +45,14 @@ AfriListen supports **51 African languages** powered by Google Translate and pho
 
 ## Features
 
-- **51 Major African Languages**: Broad coverage including Swahili, Yoruba, Hausa, Amharic, Zulu, Igbo, Akan/Twi, Oromo, Somali, Wolof, Kinyarwanda, Xhosa, Shona, and more.
+- **African Language Coverage**: Every language with an Africa TTS voice preset, including Swahili, Yoruba, Hausa, Amharic, Zulu, Igbo, Twi, Wolof, Kinyarwanda, Xhosa, Shona, and more.
 - **High-Quality Translation**: Translated via Google Translate with a semantic Thai pivot (`source -> th -> target`) before audio generation.
-- **Phonetic IPA Transcription**: Converts African text into International Phonetic Alphabet (IPA) representations via `africa-g2p` so Gemini Live pronounces complex phonemes, clicks, tones, and special characters smoothly.
-- **Voice Selection**: Choose between Gemini Live voices (`Zephyr`, `Puck`) with persistent preferences and per-voice quality analytics.
-- **Real-Time Streaming Playback**: Streams audio as packets arrive over WebSocket — the reader starts hearing speech in ~300ms without waiting for the full article to finish.
-- **Direct Browser Streaming**: Gemini Live speaks directly to the reader's browser — zero audio proxying through your server.
-- **Instant Replay Cache**: Audio is saved in the reader's browser (IndexedDB). Listening to the same page again is instantaneous and uses zero extra data or quota.
+- **Phonetic IPA Transcription**: Converts African text into International Phonetic Alphabet (IPA) representations via `africa-g2p` so Africa TTS pronounces complex phonemes, clicks, tones, and special characters smoothly.
+- **VPS-Friendly Speech**: Africa TTS runs on your own VPS through audio.cpp GGUF models — no Gemini API key and no per-audio vendor quota.
+- **Instant Replay Cache**: Audio is saved in the reader's browser (IndexedDB). Listening to the same page again is instantaneous and uses zero extra server capacity.
 - **Reader Feedback**: Built-in thumbs up/down rating buttons let readers rate translation and speech quality, helping improve African language support.
-- **Mobile & Desktop Ready**: Responsive floating player with language search, audio playback controls, and customizable positioning.
-- **Fast & Lightweight**: Zero external stylesheets or fonts. Mozilla Readability and speech libraries are lazy-loaded only when the reader clicks Listen.
+- **Mobile & Desktop Ready**: Responsive floating player with language selection, audio playback controls, and customizable positioning.
+- **Fast & Lightweight**: Zero external stylesheets or fonts. Mozilla Readability is lazy-loaded only when the reader clicks Listen.
 
 ---
 
@@ -81,7 +79,6 @@ You can customize the button's language, position, and label using `data-*` attr
 | Attribute | Default | Description |
 | :--- | :--- | :--- |
 | `data-lang` | *(picker)* | Pre-select a default language code (e.g. `swh` for Swahili, `yor` for Yoruba, `hau` for Hausa, `aka` for Akan). |
-| `data-voice` | `Zephyr` | Pre-select a default Gemini voice (`Zephyr` or `Puck`). |
 | `data-position` | `bottom-right` | Position on the screen: `bottom-right` or `bottom-left`. |
 | `data-label` | `Listen` | Custom text for the button (e.g. `Listen`, `Soma`, `Kasa`). |
 | `data-endpoint` | *(shared default)* | Optional: URL of your own self-hosted backend. See [DEPLOY.md](DEPLOY.md). |
@@ -93,7 +90,7 @@ You can customize the button's language, position, and label using `data-*` attr
 
 The shared community endpoint is intended for basic and non-commercial websites (capped at 1,000 characters per reading). For commercial websites, high-traffic publications, or sites requiring longer texts and dedicated capacity:
 
-- **Deploy Your Own Server (Recommended for Commercial Sites)**: Run your own server using the provided code on Coolify (Docker), Modal, or any VPS in minutes. It runs on your own Gemini API key with custom rate limits and zero shared quota contention. See [DEPLOY.md](DEPLOY.md).
+- **Deploy Your Own Server (Recommended for Commercial Sites)**: Run your own Node service plus an audio.cpp Africa TTS server on a VPS with dedicated capacity, custom rate limits, and no shared quota contention. See [DEPLOY.md](DEPLOY.md).
 - **Custom Player (API Reference)**: Build a custom audio player UI instead of using the drop-in widget. See [DEPLOY.md#building-a-custom-player-api-reference](DEPLOY.md#building-a-custom-player-api-reference).
 - **Language Filtering**: Restrict the language dropdown to specific countries or language codes. See [DEPLOY.md#choosing-which-languages-to-offer](DEPLOY.md#choosing-which-languages-to-offer).
 - **Translation Quality Feedback**: View how readers rate translations across languages. See [DEPLOY.md#feedback](DEPLOY.md#feedback).

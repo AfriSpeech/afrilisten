@@ -1,25 +1,25 @@
 /**
- * Who may mint a token, and how often.
+ * Who may ask for speech, and how often.
  *
  * The service is public and cannot be otherwise: the endpoint and the key are
  * both in the page source, and the key is not a secret in any case. A browser
  * is the only thing that sends an Origin header honestly, so the allowlist
  * stops other people's pages from spending the quota, and stops nothing else.
- * Anyone with curl can reach /token, and would otherwise be able to mint
- * tokens against the Gemini key as fast as they liked.
+ * Anyone with curl can reach /speak, and would otherwise be able to spend as
+ * much Africa TTS time as they liked.
  *
  * So the aim is not to keep callers out. It is to put a ceiling on what one
  * caller, or many callers, can cost. Three limits, cheapest first:
  *
  *   - per address, per minute, so one caller cannot flood;
  *   - per address, per day, so a caller who waits a minute between requests
- *     still cannot mint tokens all day;
+ *     still cannot request speech all day;
  *   - across everyone, per day, which is the one that matters. Per-address
  *     limits are all bypassed by rotating addresses, and a budget is not.
  *
- * Only a minted token is charged to the allowances. What a malformed request
- * does still cost is a socket, so those are counted separately by the flood
- * guard.
+ * Only a valid speech request is charged to the allowances. What a malformed
+ * request does still cost is a socket, so those are counted separately by the
+ * flood guard.
  *
  * The counters used to live in Redis, because an earlier version of this
  * service ran as a durable workflow and a step had no memory of the others.
@@ -137,7 +137,7 @@ export async function checkFlood(request) {
  * What a run costs: the caller's daily allowance and the service's budget.
  *
  * This runs only once the request is known to be a real one that is about to
- * start a run, so a caller cannot spend the day's Gemini money by posting
+ * start a run, so a caller cannot spend the day's Africa TTS budget by posting
  * bodies that were never going to be read. The global budget is the one limit
  * that cannot be got around by changing address, which is exactly why it has
  * to be spent only on genuine starts.
