@@ -182,24 +182,37 @@ export default {
         sourceGoogle = sourceMatch ? sourceMatch.google : body.source.trim().toLowerCase().split('-')[0];
       }
 
+      // `direct` (or an explicit opt-out of translation/phonemisation) sends the
+      // caller's text to Africa TTS untouched, so Africa TTS's own frontend is
+      // the only phoneme-conversion implementation in the path. This is the
+      // mode used by demos that try to match the official Africa TTS demo.
+      const directTts = body.direct === true
+        || body.translate === false
+        || body.phonemise === false
+        || body.phonemize === false;
+
       const budget = await claimBudget(request);
       if (!budget.ok) return limitResponse(budget, cors);
 
       const clipped = clipToLimit(body.text, config.maxChars || 1000);
-      let translated = clipped;
-      try {
-        const result = await translateViaThai(clipped, targetLang.google || 'sw', sourceGoogle, config.maxChars || 1000);
-        translated = result.text || clipped;
-      } catch {
-        translated = clipped;
-      }
+      let speechText = clipped;
 
-      const ipa = targetLang.code ? await toIpa(translated, targetLang.code) : translated;
-      const speechText = ipa || translated;
+      if (!directTts) {
+        let translated = clipped;
+        try {
+          const result = await translateViaThai(clipped, targetLang.google || 'sw', sourceGoogle, config.maxChars || 1000);
+          translated = result.text || clipped;
+        } catch {
+          translated = clipped;
+        }
+
+        const ipa = targetLang.code ? await toIpa(translated, targetLang.code) : translated;
+        speechText = ipa || translated;
+      }
 
       let synthesized;
       try {
-        synthesized = await synthesizeSpeech(speechText, targetLang);
+        synthesized = await synthesizeSpeech(speechText, targetLang, { chunk: !directTts });
       } catch (error) {
         if (error?.code === 'unsupported') {
           return Response.json({ error: describe(error) }, { status: 400, headers: cors });

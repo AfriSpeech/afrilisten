@@ -2,7 +2,7 @@
 
 A lightweight, drop-in web widget that allows readers to listen to any web page spoken aloud in African languages.
 
-**Built primarily for websites in high-resource languages (e.g. English, French, Arabic, Portuguese, etc.):** your site does not need to be in an African language. AfriListen translates the text via Google Translate (using a semantic Thai pivot), converts it to IPA phonetics via [africa-g2p](https://github.com/AfriSpeech/africa-g2p), and synthesizes speech with Africa TTS on an audio.cpp server running GGUF models (**no Gemini API key required**). It works just as seamlessly on sites already written in an African language.
+**Built primarily for websites in high-resource languages (e.g. English, French, Arabic, Portuguese, etc.):** your site does not need to be in an African language. AfriListen translates the text via Google Translate (using a semantic Thai pivot), converts it to IPA phonetics via [africa-g2p](https://github.com/AfriSpeech/africa-g2p), and synthesizes speech with Africa TTS on an official Africa TTS API server (**no Gemini API key required**). Demo clients can send `{"direct":true}` to skip translation and phonemisation and use Africa TTS's own frontend exactly as the official demo does. It works just as seamlessly on sites already written in an African language.
 
 Zero setup. No framework required. No build step. No API key needed. Works out of the box on any website with a single `<script>` tag.
 

@@ -42,6 +42,7 @@ export const SPEECH_LANGUAGES = Object.entries(LANGUAGE_DATA)
     name: entry.name,
     countries: entry.countries,
     google: entry.google,
+    experimental: Boolean(entry.experimental),
     tts: Boolean(entry.google)
       && !HELD_BACK.has(entry.google.toLowerCase())
       && isAfricaTtsLanguage({ code, google: entry.google }),
@@ -142,6 +143,7 @@ export function languageCatalogue(list = OFFERED_LANGUAGES) {
     name: lang.name,
     google: lang.google,
     countries: lang.countries,
+    experimental: Boolean(lang.experimental),
     voice: ttsVoiceForLanguage(lang),
   }));
 }

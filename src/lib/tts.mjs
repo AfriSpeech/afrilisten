@@ -17,7 +17,17 @@ const AFRICA_TTS_VOICES = new Set([
 const AFRICA_TTS_CODE = {
   aka: 'twi',
   twi: 'twi',
+  luo: 'luw',
+  ktu: 'mkw',
 };
+
+/* Africa TTS languages that are experimental: not in model training, but readable
+   through africa-g2p and spoken with the nearest trained language's default voice.
+   The Africa TTS server resolves the nearest voice from this code itself. */
+const AFRICA_TTS_EXPERIMENTAL = new Set([
+  'aar', 'ach', 'afr', 'alz', 'arb', 'bam', 'cgg',
+  'fuv', 'knc', 'luw', 'mkw', 'nus', 'sus',
+]);
 
 export function ttsVoiceForLanguage(lang) {
   const code = String(lang?.code || '').toLowerCase();
@@ -25,11 +35,18 @@ export function ttsVoiceForLanguage(lang) {
   const override = config.ttsVoiceMap[code] || config.ttsVoiceMap[google];
   if (override) return override;
   const candidate = AFRICA_TTS_CODE[code] || code;
-  return AFRICA_TTS_VOICES.has(candidate) ? candidate : null;
+  const supported = AFRICA_TTS_VOICES.has(candidate) || AFRICA_TTS_EXPERIMENTAL.has(candidate);
+  return supported ? candidate : null;
 }
 
 export function isAfricaTtsLanguage(lang) {
   return Boolean(ttsVoiceForLanguage(lang));
+}
+
+export function isExperimentalTtsLanguage(lang) {
+  const code = String(lang?.code || '').toLowerCase();
+  const candidate = AFRICA_TTS_CODE[code] || code;
+  return AFRICA_TTS_EXPERIMENTAL.has(candidate);
 }
 
 function parseWav(bytes) {
@@ -107,10 +124,10 @@ async function synthesizeChunk(text, voice) {
 
   let response;
   try {
-    response = await fetch(`${config.ttsBaseUrl}/v1/audio/speech`, {
+    response = await fetch(`${config.ttsBaseUrl}/v1/tts`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ model: config.ttsModel, input: text, voice }),
+      body: JSON.stringify({ text, lang: voice, format: 'wav' }),
       signal: AbortSignal.timeout(config.ttsTimeoutMs),
     });
   } catch (error) {
@@ -127,7 +144,7 @@ async function synthesizeChunk(text, voice) {
   return bytes;
 }
 
-export async function synthesizeSpeech(text, lang) {
+export async function synthesizeSpeech(text, lang, { chunk = true } = {}) {
   const voice = ttsVoiceForLanguage(lang);
   if (!voice) {
     const error = new Error('Africa TTS has no voice for this language');
@@ -135,12 +152,15 @@ export async function synthesizeSpeech(text, lang) {
     throw error;
   }
 
-  const chunks = chunkBySentences(text, config.chunkChars);
-  if (!chunks.length) throw new Error('Africa TTS was given no speech text');
+  const clean = String(text || '').trim();
+  const chunks = chunk ? chunkBySentences(clean, config.chunkChars) : [clean];
+  if (!chunks.length || chunks.some((item) => !item.trim())) {
+    throw new Error('Africa TTS was given no speech text');
+  }
 
   const clips = [];
-  for (const chunk of chunks) {
-    clips.push(await synthesizeChunk(chunk, voice));
+  for (const item of chunks) {
+    clips.push(await synthesizeChunk(item, voice));
   }
 
   return { audio: concatWav(clips), voice, chunks: chunks.length };

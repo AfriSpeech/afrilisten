@@ -21,9 +21,10 @@
  * works on pages that block automated requests and on anything rendered by
  * JavaScript. Readability is only downloaded once someone actually clicks.
  *
- * The widget sends the extracted page text to the speech service, which
- * translates it, converts it to IPA and synthesizes a WAV with Africa TTS via
- * audio.cpp. The browser receives one finished clip and plays it immediately.
+ * The widget sends the extracted page text to the speech service, which speaks
+ * it with Africa TTS. Translation and phonemisation are optional service layers
+ * on top of Africa TTS, not required paths. The browser receives one finished
+ * clip and plays it immediately.
  *
  * The finished clip is cached in the reader's own browser (IndexedDB), keyed
  * by a hash of the exact text and language, so listening to the same page
@@ -438,7 +439,7 @@
          catalogue is only ever the languages the service can actually speak, so
          it is not padded with English to fill the gap. */
       select.innerHTML = placeholder() + info.list.map(function (l) {
-        return '<option value="' + l.code + '" data-voice="' + escapeHtml(l.voice || 'native') + '">' + escapeHtml(l.name) + '</option>';
+        return '<option value="' + l.code + '" data-experimental="' + (l.experimental ? 'true' : 'false') + '" data-voice="' + escapeHtml(l.voice || 'native') + '">' + escapeHtml(l.name) + (l.experimental ? ' (experimental)' : '') + '</option>';
       }).join('');
     }).catch(function (err) {
       /* Catalogue unreachable: there is nothing honest to offer, and quietly

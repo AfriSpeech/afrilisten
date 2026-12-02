@@ -97,7 +97,7 @@ t('the catalogue payload carries only what the dropdown needs', () => {
   const list = languageCatalogue();
   assert.ok(Array.isArray(list));
   for (const entry of list) {
-    assert.deepEqual(Object.keys(entry).sort(), ['code', 'countries', 'google', 'name', 'voice']);
+    assert.deepEqual(Object.keys(entry).sort(), ['code', 'countries', 'experimental', 'google', 'name', 'voice']);
   }
 });
 

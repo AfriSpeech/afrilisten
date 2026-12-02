@@ -4,7 +4,7 @@ process.env.AFRICA_TTS_BASE_URL = 'https://tts.test';
 process.env.AFRICA_TTS_MODEL = 'pocket-tts';
 process.env.LISTEN_TTS_CHUNK_CHARS = '100';
 
-const { ttsVoiceForLanguage, isAfricaTtsLanguage, concatWav, synthesizeSpeech } = await import('../src/lib/tts.mjs');
+const { ttsVoiceForLanguage, isAfricaTtsLanguage, isExperimentalTtsLanguage, concatWav, synthesizeSpeech } = await import('../src/lib/tts.mjs');
 
 let passed = 0;
 const t = async (name, fn) => {
@@ -40,6 +40,14 @@ await t('languages without an Africa TTS voice are not offered', () => {
   assert.equal(isAfricaTtsLanguage({ code: 'som', google: 'so' }), false);
 });
 
+await t('Africa TTS experimental languages are offered and marked experimental', () => {
+  for (const code of ['aar', 'ach', 'afr', 'alz', 'arb', 'bam', 'cgg', 'fuv', 'knc', 'luw', 'mkw', 'nus', 'sus']) {
+    assert.equal(isAfricaTtsLanguage({ code, google: code }), true, `${code} should be offerable`);
+    assert.equal(isExperimentalTtsLanguage({ code, google: code }), true, `${code} should be experimental`);
+  }
+  assert.equal(isExperimentalTtsLanguage({ code: 'yor', google: 'yo' }), false);
+});
+
 await t('WAV clips are concatenated into one 16-bit mono WAV', () => {
   const joined = concatWav([wav(4), wav(6)]);
   assert.equal(joined.toString('ascii', 0, 4), 'RIFF');
@@ -47,7 +55,7 @@ await t('WAV clips are concatenated into one 16-bit mono WAV', () => {
   assert.equal(joined.length, 64);
 });
 
-await t('speech sends each chunk to the audio.cpp speech endpoint', async () => {
+await t('speech sends each chunk to the Africa TTS server endpoint', async () => {
   const originalFetch = globalThis.fetch;
   const calls = [];
   globalThis.fetch = async (url, init) => {
@@ -65,14 +73,43 @@ await t('speech sends each chunk to the audio.cpp speech endpoint', async () => 
       { code: 'yor', google: 'yo' },
     );
     assert.equal(calls.length, 2);
-    assert.equal(calls[0].url, 'https://tts.test/v1/audio/speech');
+    assert.equal(calls[0].url, 'https://tts.test/v1/tts');
     assert.deepEqual(JSON.parse(calls[0].init.body), {
-      model: 'pocket-tts',
-      input: 'This is the first sentence that is long enough to split.',
-      voice: 'yor',
+      text: 'This is the first sentence that is long enough to split.',
+      lang: 'yor',
+      format: 'wav',
     });
     assert.equal(result.voice, 'yor');
     assert.equal(result.audio.toString('ascii', 0, 4), 'RIFF');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+await t('direct speech sends the whole text to Africa TTS untouched', async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url, init });
+    return {
+      ok: true,
+      headers: new Headers({ 'content-type': 'audio/wav' }),
+      arrayBuffer: async () => wav(8),
+    };
+  };
+
+  try {
+    await synthesizeSpeech(
+      'This is the first sentence. This is the second sentence.',
+      { code: 'yor', google: 'yo' },
+      { chunk: false },
+    );
+    assert.equal(calls.length, 1);
+    assert.deepEqual(JSON.parse(calls[0].init.body), {
+      text: 'This is the first sentence. This is the second sentence.',
+      lang: 'yor',
+      format: 'wav',
+    });
   } finally {
     globalThis.fetch = originalFetch;
   }
